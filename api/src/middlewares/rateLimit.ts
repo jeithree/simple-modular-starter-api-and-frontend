@@ -51,3 +51,16 @@ export const loginLimiter = rateLimit({
 		);
 	},
 });
+
+// this is a custom key generator that uses the user ID if available, otherwise falls back to the IP address. 
+// This allows for more granular rate limiting based on authenticated users rather than just IP addresses.
+// insert before the handler function in the rate limiters above if you want to use it.
+// only for authenticated routes, as it relies on the presence of req.session.userId. 
+// For unauthenticated routes, you should use the default key generator (which uses the IP address).
+// keyGenerator: (req: Request) => {
+//         if (req.session.userId) {
+//             return `user:${req.session.userId}`;
+//         }
+
+//         return `ip:${req.ip}`;
+//     },
