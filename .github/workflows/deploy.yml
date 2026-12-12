@@ -143,6 +143,7 @@ jobs:
           username: user-api
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
+            set -e
             cd /home/user-api/htdocs/api.jeitdev.com
             git fetch origin
             git checkout ${{ needs.detect-changes.outputs.commit }}
@@ -152,10 +153,12 @@ jobs:
     needs:
       - detect-changes
       - build
+      - deploy-api
 
     if: |
-      github.event_name == 'workflow_dispatch' ||
-      needs.detect-changes.outputs.frontend == 'true'
+      always() && !cancelled() && needs.build.result == 'success' &&
+      (needs.deploy-api.result == 'success' ||
+      (needs.deploy-api.result == 'skipped' && needs.detect-changes.outputs.api != 'true'))
 
     runs-on: ubuntu-latest
 
@@ -167,6 +170,7 @@ jobs:
           username: user-frontend
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
+            set -e
             cd /home/user-frontend/htdocs/app.jeitdev.com
             git fetch origin
             git checkout ${{ needs.detect-changes.outputs.commit }}

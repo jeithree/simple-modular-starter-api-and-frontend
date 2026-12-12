@@ -11,20 +11,20 @@ COMMIT=$(git rev-parse HEAD)
 echo "Deploying API commit: $COMMIT"
 
 npm ci
+NODE_ENV=production npm run check:env
+npx prisma generate
+npm run type-check
 npx prisma migrate deploy
 
-pm2 reload ecosystem.config.cjs --update-env
+pm2 startOrReload ecosystem.config.cjs --update-env
 
-# TODO: need to implement api health endpoint to be used here
-# echo "Checking API health..."
-
-# curl --fail --silent --show-error \
-#   --connect-timeout 2 \
-#   --max-time 5 \
-#   --retry 30 \
-#   --retry-delay 2 \
-#   --retry-connrefused \
-#   http://127.0.0.1:5000/api/v1/health
-
-# echo "API health check passed."
+port=$(node --env-file=.env -p 'process.env.PORT')
+curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
+  --retry 8 --retry-delay 2 --retry-connrefused \
+  "http://127.0.0.1:$port/api/v1/health/ready"
+pm2 jlist | node -e '
+const apps = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+if (!apps.some((app) => { return app.name === "email-worker" && app.pm2_env.status === "online"; })) {
+  process.exit(1);
+}'
 echo "API deployed successfully: $COMMIT"

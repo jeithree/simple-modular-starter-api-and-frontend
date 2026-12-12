@@ -1,12 +1,13 @@
 {
-	"name": "blog-manager",
+	"name": "simple-modular-starter-api-and-frontend",
 	"private": true,
 	"version": "0.0.0",
 	"scripts": {
-		"dev": "concurrently \"npm --prefix api run dev\" \"npm --prefix frontend run dev\"",
+		"dev": "concurrently \"npm --prefix api run dev:worker\" \"npm --prefix api run dev\" \"npm --prefix frontend run dev\"",
+		"dev:worker": "npm --prefix api run dev:worker",
 		"dev:api": "npm --prefix api run dev",
 		"dev:frontend": "npm --prefix frontend run dev",
-		"type-check": "npm --prefix api run type-check && npm --prefix frontend exec tsc -- --noEmit",
+		"type-check": "npm --prefix api run type-check && npm --prefix frontend run type-check",
 		"lint": "npm --prefix frontend run lint",
 		"build": "npm --prefix frontend run build"
 	},
