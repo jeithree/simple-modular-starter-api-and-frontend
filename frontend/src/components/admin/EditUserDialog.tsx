@@ -13,11 +13,7 @@ import {
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
-import {
-	updateUserSchema,
-	type UpdateUserInput,
-	type AdminUser,
-} from '@/types/admin';
+import {updateUserSchema, type UpdateUserInput, type AdminUser} from '@/types/admin';
 import {updateUser} from '@/services/admin';
 import {toast} from 'sonner';
 
@@ -44,7 +40,9 @@ export function EditUserDialog({
 	});
 
 	useEffect(() => {
-		if (!open) return;
+		if (!open) {
+			return;
+		}
 		if (user) {
 			reset({
 				name: user.name ?? '',
@@ -55,12 +53,20 @@ export function EditUserDialog({
 	}, [open, user, reset]);
 
 	const onSubmit = async (data: UpdateUserInput) => {
-		if (!user) return;
+		if (!user) {
+			return;
+		}
 
 		const payload: UpdateUserInput = {};
-		if (data.name !== undefined && data.name !== '') payload.name = data.name;
-		if (data.email && data.email !== user.email) payload.email = data.email;
-		if (data.password) payload.password = data.password;
+		if (data.name !== undefined && data.name !== '') {
+			payload.name = data.name;
+		}
+		if (data.email && data.email !== user.email) {
+			payload.email = data.email;
+		}
+		if (data.password) {
+			payload.password = data.password;
+		}
 
 		if (Object.keys(payload).length === 0) {
 			onOpenChange(false);
@@ -78,24 +84,16 @@ export function EditUserDialog({
 	};
 
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={onOpenChange}>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Edit User</DialogTitle>
 				</DialogHeader>
 
-				<form
-					onSubmit={handleSubmit(onSubmit)}
-					className="flex flex-col gap-4">
+				<form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
 					<div className="flex flex-col gap-1.5">
 						<Label htmlFor="edit-name">Name</Label>
-						<Input
-							id="edit-name"
-							placeholder="Full Name"
-							{...register('name')}
-						/>
+						<Input id="edit-name" placeholder="Full Name" {...register('name')} />
 						{errors.name && (
 							<p className="text-sm text-destructive">{errors.name.message}</p>
 						)}
@@ -123,9 +121,7 @@ export function EditUserDialog({
 							{...register('password')}
 						/>
 						{errors.password && (
-							<p className="text-sm text-destructive">
-								{errors.password.message}
-							</p>
+							<p className="text-sm text-destructive">{errors.password.message}</p>
 						)}
 					</div>
 
@@ -133,13 +129,13 @@ export function EditUserDialog({
 						<Button
 							type="button"
 							variant="outline"
-							onClick={() => onOpenChange(false)}
+							onClick={() => {
+								return onOpenChange(false);
+							}}
 							disabled={isSubmitting}>
 							Cancel
 						</Button>
-						<Button
-							type="submit"
-							disabled={isSubmitting}>
+						<Button type="submit" disabled={isSubmitting}>
 							{isSubmitting ? 'Saving...' : 'Save changes'}
 						</Button>
 					</DialogFooter>

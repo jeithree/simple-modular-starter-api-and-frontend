@@ -33,7 +33,9 @@ export function DeactivateUserDialog({
 	const isDeactivate = action === 'deactivate';
 
 	const handleConfirm = async () => {
-		if (!user) return;
+		if (!user) {
+			return;
+		}
 		setIsLoading(true);
 
 		try {
@@ -54,9 +56,7 @@ export function DeactivateUserDialog({
 	};
 
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={onOpenChange}>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>
@@ -72,7 +72,9 @@ export function DeactivateUserDialog({
 				<DialogFooter>
 					<Button
 						variant="outline"
-						onClick={() => onOpenChange(false)}
+						onClick={() => {
+							return onOpenChange(false);
+						}}
 						disabled={isLoading}>
 						Cancel
 					</Button>

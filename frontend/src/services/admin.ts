@@ -1,12 +1,10 @@
 import {apiFetch} from '@/lib/fetcher';
-import type {AdminUser, UpdateUserInput} from '@/types/admin';
+import type {AdminUser, UpdateUserInput, UserFilters, UserPage} from '@/types/admin';
 
-export async function searchUsers(q: string) {
-	const params = new URLSearchParams({q});
-	const res = await apiFetch<AdminUser[]>(
-		`/api/v1/admin/users?${params.toString()}`,
-	);
-	return res.data ?? [];
+export async function listUsers({page, ...filters}: UserFilters) {
+	const params = new URLSearchParams({...filters, page: String(page)});
+	const res = await apiFetch<UserPage>(`/api/v1/admin/users/list?${params}`);
+	return res.data!;
 }
 
 export async function updateUser(id: string, data: UpdateUserInput) {

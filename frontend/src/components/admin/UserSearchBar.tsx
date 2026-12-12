@@ -32,6 +32,8 @@ export function UserSearchBar({onSearch, isLoading}: UserSearchBarProps) {
 			<div className="relative flex-1">
 				<Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
 				<Input
+					aria-label="Search users"
+					maxLength={100}
 					placeholder="Search by username, email, or ID"
 					value={value}
 					onChange={handleOnChange}
