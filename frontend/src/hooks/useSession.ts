@@ -4,7 +4,7 @@ import useSWR from 'swr';
 import {getSession} from '@/services/auth';
 import type {SessionResponse} from '@/types/session';
 
-export function useSession() {
+export function useSession({revalidateOnFocus = false} = {}) {
 	const {data, error, isLoading, mutate} = useSWR<SessionResponse>(
 		'/api/v1/auth/session',
 		async () => {
@@ -12,9 +12,9 @@ export function useSession() {
 			return response.data!;
 		},
 		{
-			revalidateOnFocus: false,
+			revalidateOnFocus,
 			shouldRetryOnError: false,
-		}
+		},
 	);
 
 	return {
