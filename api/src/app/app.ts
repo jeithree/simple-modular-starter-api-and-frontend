@@ -9,6 +9,7 @@ import {RedisStore} from 'connect-redis';
 import redisClient from '../redisClient.ts';
 import {
 	PORT,
+	TRUST_PROXY_HOPS,
 	SITE_URL,
 	SESSION_SECRET,
 	SESSION_KEY_PREFIX,
@@ -19,13 +20,16 @@ import {SESSION_COOKIE} from '../configs/cookies.ts';
 import {errorHandler} from '../middlewares/errorHandler.ts';
 import {logger} from '../helpers/logger.ts';
 import router from './routes.ts';
+import healthRoutes from '../modules/health/index.ts';
+import {apiLimiter} from '../middlewares/rateLimit.ts';
+import {refreshSession} from '../middlewares/auth.ts';
 import {buildOpenApiDocument} from '../openapi/index.ts';
 
 const app = express();
 const openApiDocument = buildOpenApiDocument();
 
 // Settings
-app.set('trust proxy', 1);
+app.set('trust proxy', TRUST_PROXY_HOPS);
 app.set('port', PORT);
 
 // Middlewares
@@ -37,7 +41,7 @@ app.use(
 				return {
 					id: req.id,
 					method: req.method,
-					url: req.url,
+					url: req.url.split('?')[0],
 					ip: req.ip,
 				};
 			},
@@ -57,8 +61,11 @@ app.use(
 		credentials: true,
 	}),
 );
-app.use(express.urlencoded({extended: false, limit: '10mb'}));
-app.use(express.json({limit: '10mb'}));
+app.use('/api/v1/health', healthRoutes);
+app.use('/api/v1', apiLimiter);
+app.put('/api/v1/users/me/avatar', express.json({limit: '3mb'}));
+app.use(express.urlencoded({extended: false, limit: '32kb'}));
+app.use(express.json({limit: '32kb'}));
 app.use(cookieParser(SESSION_SECRET));
 app.use(
 	session({
@@ -91,7 +98,7 @@ if (ENABLE_DOCS) {
 }
 
 // Routes
-app.use('/api/v1', router);
+app.use('/api/v1', refreshSession, router);
 
 // Error Handler
 app.use(errorHandler);
