@@ -6,6 +6,11 @@ import {useUserSessions} from '@/hooks/useUserSessions';
 import {useSession} from '@/hooks/useSession';
 import {toast} from 'sonner';
 import {MonitorSmartphone} from 'lucide-react';
+import {
+	AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+	AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+	AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {
@@ -106,17 +111,28 @@ export function UserSessionsCard() {
 						})}
 					</ul>
 				)}
-				<p className="text-sm text-muted-foreground">
-					Logging out all sessions will also log out the current session and you
-					will need to log in again.
-				</p>
-				<Button
-					variant="destructive"
-					className="w-full"
-					disabled={isKilling || !!revoking || !data?.count}
-					onClick={handleKillAll}>
-					{isKilling ? 'Logging out sessions...' : 'Log out all sessions'}
-				</Button>
+				<AlertDialog>
+					<AlertDialogTrigger asChild>
+						<Button variant="destructive" className="w-full"
+							disabled={isKilling || !!revoking || !data?.count}>
+							{isKilling ? 'Signing out...' : 'Sign out all devices'}
+						</Button>
+					</AlertDialogTrigger>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>Sign out on all devices?</AlertDialogTitle>
+							<AlertDialogDescription>
+								This includes the device you’re using now. You’ll need to sign in again.
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel>Cancel</AlertDialogCancel>
+							<AlertDialogAction variant="destructive" onClick={handleKillAll}>
+								Sign out everywhere
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
 			</CardContent>
 		</Card>
 	);

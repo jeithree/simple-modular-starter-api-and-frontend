@@ -10,6 +10,7 @@ import {login} from '@/services/auth';
 import {VerificationNotice} from '@/components/VerificationNotice';
 import {useSession} from '@/hooks/useSession';
 import {Button} from '@/components/ui/button';
+import {PasswordField} from '@/components/PasswordField';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Card, CardHeader, CardTitle, CardContent} from '@/components/ui/card';
@@ -77,7 +78,7 @@ export default function LoginPage() {
 					onSubmit={handleSubmit(onSubmit)}
 					className="space-y-4">
 					{error && (
-						<div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
+						<div role="alert" className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
 							{error}
 						</div>
 					)}
@@ -87,10 +88,11 @@ export default function LoginPage() {
 						<Input
 							id="email"
 							type="email"
+							autoComplete="username"
 							{...register('email')}
 						/>
 						{errors.email && (
-							<p className="text-sm text-destructive">{errors.email.message}</p>
+							<p role="alert" className="text-sm text-destructive">{errors.email.message}</p>
 						)}
 					</div>
 
@@ -101,13 +103,13 @@ export default function LoginPage() {
 								Forgot password?
 							</Link>
 						</div>
-						<Input
+						<PasswordField
 							id="password"
-							type="password"
+							autoComplete="current-password"
 							{...register('password')}
 						/>
 						{errors.password && (
-							<p className="text-sm text-destructive">{errors.password.message}</p>
+							<p role="alert" className="text-sm text-destructive">{errors.password.message}</p>
 						)}
 					</div>
 

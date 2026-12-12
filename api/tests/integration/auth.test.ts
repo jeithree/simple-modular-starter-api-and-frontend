@@ -333,7 +333,7 @@ describe('Authentication Integration Tests', () => {
 			expect(res.body).toStrictEqual({
 				success: false,
 				error: {
-					message: 'Tu cuenta ha sido desactivada. Contacta al administrador.',
+					message: 'Your account has been deactivated. Contact an administrator.',
 					code: 'ACCOUNT_DISABLED',
 				},
 			});

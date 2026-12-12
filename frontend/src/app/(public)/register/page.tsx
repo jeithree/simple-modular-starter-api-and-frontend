@@ -10,6 +10,7 @@ import {register as registerUser} from '@/services/auth';
 import {VerificationNotice} from '@/components/VerificationNotice';
 import {useSession} from '@/hooks/useSession';
 import {Button} from '@/components/ui/button';
+import {PasswordField} from '@/components/PasswordField';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Card, CardHeader, CardTitle, CardContent} from '@/components/ui/card';
@@ -68,7 +69,7 @@ export default function RegisterPage() {
 					onSubmit={handleSubmit(onSubmit)}
 					className="space-y-4">
 					{error && (
-						<div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
+						<div role="alert" className="bg-destructive/10 text-destructive text-sm p-3 rounded-md">
 							{error}
 						</div>
 					)}
@@ -76,11 +77,11 @@ export default function RegisterPage() {
 					<div className="space-y-2">
 						<Label htmlFor="username">Username</Label>
 						<Input
-							id="username"
+							id="username" autoComplete="username"
 							{...register('username')}
 						/>
 						{errors.username && (
-							<p className="text-sm text-destructive">{errors.username.message}</p>
+							<p role="alert" className="text-sm text-destructive">{errors.username.message}</p>
 						)}
 					</div>
 
@@ -89,31 +90,36 @@ export default function RegisterPage() {
 						<Input
 							id="email"
 							type="email"
+							autoComplete="email"
 							{...register('email')}
 						/>
 						{errors.email && (
-							<p className="text-sm text-destructive">{errors.email.message}</p>
+							<p role="alert" className="text-sm text-destructive">{errors.email.message}</p>
 						)}
 					</div>
 
 					<div className="space-y-2">
 						<Label htmlFor="password">Password</Label>
-						<Input
+						<PasswordField
 							id="password"
-							type="password"
+							autoComplete="new-password"
+							showRequirements
 							{...register('password')}
 						/>
 						{errors.password && (
-							<p className="text-sm text-destructive">{errors.password.message}</p>
+							<p role="alert" className="text-sm text-destructive">{errors.password.message}</p>
 						)}
 					</div>
 
 					<div className="space-y-2">
 						<Label htmlFor="name">Name (Optional)</Label>
 						<Input
-							id="name"
+							id="name" autoComplete="name"
 							{...register('name')}
 						/>
+						{errors.name && (
+							<p role="alert" className="text-sm text-destructive">{errors.name.message}</p>
+						)}
 					</div>
 
 					<Button

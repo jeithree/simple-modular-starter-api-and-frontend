@@ -1,6 +1,7 @@
 'use client';
 
-import {useState} from 'react';
+import {Suspense, useState} from 'react';
+import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
 import useSWR from 'swr';
 import {Button} from '@/components/ui/button';
@@ -28,15 +29,27 @@ import {listUsers} from '@/services/admin';
 import type {AdminUser} from '@/types/admin';
 
 export default function AdminPage() {
+	return (
+		<Suspense fallback={<p role="status">Loading users...</p>}>
+			<AdminUsers />
+		</Suspense>
+	);
+}
+
+function AdminUsers() {
 	const {session, isLoading: sessionLoading} = useSession();
 	const isAdmin = session?.user?.role === 'ADMIN';
 
-	const [filters, setFilters] = useState<UserFilters>({
-		q: '',
-		page: 1,
-		status: 'all',
-		sort: 'newest',
-	});
+	const params = useSearchParams();
+	const status = params.get('status');
+	const sort = params.get('sort');
+	const page = Number(params.get('page'));
+	const filters: UserFilters = {
+		q: (params.get('q') || '').trim().slice(0, 100),
+		status: status === 'active' || status === 'inactive' ? status : 'all',
+		sort: sort === 'oldest' || sort === 'username' ? sort : 'newest',
+		page: Number.isInteger(page) && page > 0 && page <= 1000000 ? page : 1,
+	};
 	const [editUser, setEditUser] = useState<AdminUser | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	const [actionUser, setActionUser] = useState<AdminUser | null>(null);
@@ -45,7 +58,7 @@ export default function AdminPage() {
 	);
 	const [actionOpen, setActionOpen] = useState(false);
 
-	const {data, error, isLoading, mutate} = useSWR(
+	const {data, error, mutate} = useSWR(
 		isAdmin ? ['admin-users', session.user?.id, filters] : null,
 		() => {
 			return listUsers(filters);
@@ -53,9 +66,26 @@ export default function AdminPage() {
 	);
 
 	const changeFilters = (values: Partial<UserFilters>) => {
-		setFilters((current) => {
-			return {...current, page: 1, ...values};
-		});
+		const next = {...filters, page: 1, ...values};
+		const url = new URL(window.location.href);
+		url.search = '';
+		if (next.q) {
+			url.searchParams.set('q', next.q);
+		}
+		if (next.status !== 'all') {
+			url.searchParams.set('status', next.status);
+		}
+		if (next.sort !== 'newest') {
+			url.searchParams.set('sort', next.sort);
+		}
+		if (next.page > 1) {
+			url.searchParams.set('page', String(next.page));
+		}
+		if (values.q !== undefined) {
+			window.history.replaceState(null, '', url);
+		} else {
+			window.history.pushState(null, '', url);
+		}
 	};
 
 	const handleEdit = (user: AdminUser) => {
@@ -94,9 +124,9 @@ export default function AdminPage() {
 						<p className="text-muted-foreground">
 							You do not have permission to access this page.
 						</p>
-						<Link href="/dashboard">
-							<Button variant="outline">Go back to dashboard</Button>
-						</Link>
+						<Button variant="outline" asChild>
+							<Link href="/dashboard">Go back to dashboard</Link>
+						</Button>
 					</CardContent>
 				</Card>
 			</div>
@@ -106,20 +136,21 @@ export default function AdminPage() {
 	return (
 		<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
 			<div>
-				<p className="text-sm text-muted-foreground">Admin Tools</p>
-				<h1 className="text-2xl font-bold">Admin Panel</h1>
+				<h1 className="text-2xl font-semibold tracking-tight">Users</h1>
+				<p className="mt-1 text-sm text-muted-foreground">Manage user details and account access.</p>
 			</div>
 
 			{/* Search users */}
 			<div className="space-y-4 scroll-mt-32 md:scroll-mt-20" id="search-users">
-				<h2 className="text-lg font-semibold">Users</h2>
-				<div className="grid gap-3 md:grid-cols-[1fr_auto_auto]">
-					<UserSearchBar
-						onSearch={(q) => {
-							return changeFilters({q});
-						}}
-						isLoading={isLoading}
-					/>
+				<div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_auto_auto] md:gap-3">
+					<div className="col-span-2 md:col-span-1">
+						<UserSearchBar
+							query={filters.q}
+							onSearch={(q) => {
+								return changeFilters({q});
+							}}
+						/>
+					</div>
 					<Select
 						value={filters.status}
 						onValueChange={(status: UserFilters['status']) => {
@@ -145,7 +176,7 @@ export default function AdminPage() {
 						<SelectContent>
 							<SelectItem value="newest">Newest first</SelectItem>
 							<SelectItem value="oldest">Oldest first</SelectItem>
-							<SelectItem value="username">Username A-Z</SelectItem>
+							<SelectItem value="username">Username A–Z</SelectItem>
 						</SelectContent>
 					</Select>
 				</div>
@@ -171,43 +202,48 @@ export default function AdminPage() {
 					</p>
 				) : (
 					<>
+						<p role="status" className="text-sm text-muted-foreground">
+							{data.total} {data.total === 1 ? 'user' : 'users'}
+						</p>
 						<UsersTable
 							users={data.users}
 							onEdit={handleEdit}
 							onDeactivate={handleDeactivate}
 							onReactivate={handleReactivate}
 						/>
-						<Pagination aria-label="User pages">
-							<PaginationContent className="flex-wrap justify-center gap-3">
-								<PaginationItem>
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={data.page <= 1}
-										onClick={() => {
-											return changeFilters({page: data.page - 1});
-										}}>
-										Previous
-									</Button>
-								</PaginationItem>
-								<PaginationItem
-									className="text-sm text-muted-foreground"
-									aria-live="polite">
-									Page {data.page} of {data.pages} ({data.total} users)
-								</PaginationItem>
-								<PaginationItem>
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={data.page >= data.pages}
-										onClick={() => {
-											return changeFilters({page: data.page + 1});
-										}}>
-										Next
-									</Button>
-								</PaginationItem>
-							</PaginationContent>
-						</Pagination>
+						{data.pages > 1 && (
+							<Pagination aria-label="User pages">
+								<PaginationContent className="flex-wrap justify-center gap-2">
+									<PaginationItem>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={data.page <= 1}
+											onClick={() => {
+												return changeFilters({page: data.page - 1});
+											}}>
+											Previous
+										</Button>
+									</PaginationItem>
+									<PaginationItem
+										className="text-sm text-muted-foreground"
+										aria-live="polite">
+										{data.page} / {data.pages}
+									</PaginationItem>
+									<PaginationItem>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={data.page >= data.pages}
+											onClick={() => {
+												return changeFilters({page: data.page + 1});
+											}}>
+											Next
+										</Button>
+									</PaginationItem>
+								</PaginationContent>
+							</Pagination>
+						)}
 					</>
 				)}
 			</div>

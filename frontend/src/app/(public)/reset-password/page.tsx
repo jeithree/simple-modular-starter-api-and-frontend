@@ -9,7 +9,7 @@ import {resetPasswordSchema, type ResetPasswordData} from '@/types/auth';
 import type {ApiError} from '@/types/api';
 import {Button} from '@/components/ui/button';
 import {Label} from '@/components/ui/label';
-import {Input} from '@/components/ui/input';
+import {PasswordField} from '@/components/PasswordField';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
 
@@ -41,9 +41,7 @@ export default function ResetPasswordPage() {
 		<Card className="w-full max-w-md">
 			<CardHeader>
 				<CardTitle>Choose a new password</CardTitle>
-				<CardDescription>
-					Use at least 8 characters with uppercase, lowercase, a number and a symbol.
-				</CardDescription>
+				<CardDescription>Choose a password you haven’t used before.</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{done ? (
@@ -56,9 +54,8 @@ export default function ResetPasswordPage() {
 					<form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
 						<div className="space-y-2">
 							<Label htmlFor="password">New password</Label>
-							<Input
-								id="password"
-								type="password"
+							<PasswordField
+								id="password" showRequirements
 								autoComplete="new-password"
 								{...register('password')}
 							/>
@@ -68,9 +65,8 @@ export default function ResetPasswordPage() {
 						</div>
 						<div className="space-y-2">
 							<Label htmlFor="confirmPassword">Confirm password</Label>
-							<Input
+							<PasswordField
 								id="confirmPassword"
-								type="password"
 								autoComplete="new-password"
 								{...register('confirmPassword')}
 							/>

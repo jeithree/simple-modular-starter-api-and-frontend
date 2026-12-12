@@ -6,6 +6,7 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Card, CardHeader, CardContent, CardTitle, CardDescription} from '@/components/ui/card';
+import {PasswordField} from '@/components/PasswordField';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {changeEmail} from '@/services/user';
@@ -16,7 +17,7 @@ export function ChangeEmailForm() {
 	const [sentTo, setSentTo] = useState('');
 	const {
 		register, handleSubmit, reset, setError,
-		formState: {errors, isSubmitting},
+		formState: {errors, isSubmitting, isDirty},
 	} = useForm<ChangeEmailData>({resolver: zodResolver(changeEmailSchema)});
 
 	const onSubmit = async (data: ChangeEmailData) => {
@@ -57,7 +58,7 @@ export function ChangeEmailForm() {
 					</div>
 					<div className="space-y-2">
 						<Label htmlFor="emailPassword">Current password</Label>
-						<Input id="emailPassword" type="password" autoComplete="current-password"
+						<PasswordField id="emailPassword" autoComplete="current-password"
 							{...register('currentPassword')} />
 						{errors.currentPassword && (
 							<p role="alert" className="text-sm text-destructive">{errors.currentPassword.message}</p>
@@ -72,7 +73,7 @@ export function ChangeEmailForm() {
 							</AlertDescription>
 						</Alert>
 					)}
-					<Button type="submit" className="w-full" disabled={isSubmitting}>
+					<Button type="submit" className="w-full" disabled={!isDirty || isSubmitting}>
 						{isSubmitting ? 'Sending...' : 'Send confirmation link'}
 					</Button>
 				</form>

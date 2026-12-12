@@ -24,7 +24,7 @@ export function PublicLayout({children}: {children: React.ReactNode}) {
 						<Layers className="size-5 shrink-0" aria-hidden="true" />
 						<span className="truncate">{site.name}</span>
 					</Link>
-					{user && <ProfileLink username={user.username} showLabel />}
+					{user && <ProfileLink />}
 					{session?.isAuthenticated === false && (
 						<Button asChild variant="outline" size="sm">
 							<Link href={isLogin ? '/register' : '/login'}>

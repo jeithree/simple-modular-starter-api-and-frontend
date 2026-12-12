@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {useState} from 'react';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {useForm} from 'react-hook-form';
@@ -22,13 +23,13 @@ import type {ApiError} from '@/types/api';
 
 export function UpdateProfileForm() {
 	const [uploading, setUploading] = useState(false);
-	const {data: profileData, mutate} = useProfile();
+	const {data: profileData, mutate, error} = useProfile();
 
 	const {
 		register,
 		handleSubmit,
 		reset,
-		formState: {errors, isSubmitting},
+		formState: {errors, isSubmitting, isDirty},
 	} = useForm<UpdateProfileData>({
 		resolver: zodResolver(updateProfileSchema),
 		values: {
@@ -57,7 +58,7 @@ export function UpdateProfileForm() {
 	const onSubmit = async (data: UpdateProfileData) => {
 		try {
 			await updateProfile(data);
-			mutate();
+			await mutate();
 			reset({name: data.name});
 			toast.success('Profile updated successfully');
 		} catch (err) {
@@ -68,12 +69,20 @@ export function UpdateProfileForm() {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Update Profile</CardTitle>
+				<CardTitle>Personal information</CardTitle>
 				<CardDescription>
 					View and update your profile information.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
+				{error && (
+					<div role="alert" className="flex items-center justify-between text-sm">
+						Couldn’t load your profile.
+						<Button variant="outline" size="sm" onClick={() => {
+							return mutate();
+						}}>Retry</Button>
+					</div>
+				)}
 				<div className="flex items-center gap-4">
 					<Avatar className="size-16">
 						<AvatarImage src={profileData?.avatar || undefined} alt="Profile photo" />
@@ -92,8 +101,9 @@ export function UpdateProfileForm() {
 					onSubmit={handleSubmit(onSubmit)}
 					className="space-y-4">
 					<div className="space-y-2">
-						<Label>Username</Label>
+						<Label htmlFor="username">Username</Label>
 						<Input
+							id="username" autoComplete="username"
 							value={profileData?.username || ''}
 							disabled
 						/>
@@ -103,8 +113,16 @@ export function UpdateProfileForm() {
 					</div>
 
 					<div className="space-y-2">
-						<Label>Email</Label>
+						<div className="flex items-center justify-between">
+							<Label htmlFor="email">Email</Label>
+							{profileData?.role === 'USER' && (
+								<Link className="text-sm underline underline-offset-4" href="/dashboard/profile?tab=security">
+									Change email
+								</Link>
+							)}
+						</div>
 						<Input
+							id="email" autoComplete="email"
 							value={profileData?.email || ''}
 							disabled
 						/>
@@ -113,7 +131,7 @@ export function UpdateProfileForm() {
 					<div className="space-y-2">
 						<Label htmlFor="name">Name</Label>
 						<Input
-							id="name"
+							id="name" autoComplete="name" disabled={!profileData || isSubmitting}
 							{...register('name')}
 						/>
 						{errors.name && (
@@ -124,8 +142,8 @@ export function UpdateProfileForm() {
 					<Button
 						type="submit"
 						className="w-full"
-						disabled={isSubmitting || uploading || !profileData}>
-						{isSubmitting ? 'Updating...' : 'Update Profile'}
+						disabled={!isDirty || isSubmitting || uploading || !profileData}>
+						{isSubmitting ? 'Saving...' : 'Save changes'}
 					</Button>
 				</form>
 			</CardContent>

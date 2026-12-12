@@ -82,7 +82,7 @@ export const login = async (data: LoginDto) => {
 
 	if (!user.isActive) {
 		throw new BadRequestError(
-			'Tu cuenta ha sido desactivada. Contacta al administrador.',
+			'Your account has been deactivated. Contact an administrator.',
 			'ACCOUNT_DISABLED',
 		);
 	}

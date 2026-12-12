@@ -11,7 +11,6 @@ import {Button} from '@/components/ui/button';
 export default function DashboardPage() {
 	const {session} = useSession();
 	const isAdmin = session?.user?.role === 'ADMIN';
-	const isUser = session?.user?.role === 'USER';
 
 	const {data: sessionsData} = useUserSessions();
 
@@ -32,9 +31,9 @@ export default function DashboardPage() {
 
 	return (
 		<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-			<h1 className="text-3xl font-bold mb-4">Welcome to your Dashboard</h1>
+			<h1 className="text-3xl font-bold mb-4">Dashboard</h1>
 			<p className="text-muted-foreground mb-8">
-				You&apos;re logged in as {session?.user?.username}
+				Welcome back, {session?.user?.username}.
 			</p>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -42,7 +41,7 @@ export default function DashboardPage() {
 					<CardHeader>
 						<CardTitle>User Information</CardTitle>
 					</CardHeader>
-					<CardContent className="space-y-2 text-sm">
+					<CardContent className="space-y-2 text-sm wrap-anywhere">
 						<div className="flex items-center gap-1">
 							<p>
 								<span className="font-medium">ID:</span> {session?.user?.id}
@@ -53,8 +52,8 @@ export default function DashboardPage() {
 								size="icon"
 								className="h-6 w-6"
 								onClick={handleCopyId}
-								aria-label="Copiar ID"
-								title="Copiar ID">
+								aria-label="Copy ID"
+								title="Copy ID">
 								<Copy className="h-3.5 w-3.5" />
 							</Button>
 						</div>
@@ -77,23 +76,16 @@ export default function DashboardPage() {
 					</CardHeader>
 					<CardContent>
 						<div className="flex flex-col gap-1">
-							{isUser && (
-								<>
-									<Link
-										href="/dashboard/profile#update-profile"
-										className="text-sm underline underline-offset-4 py-1">
-										Manage Profile →
-									</Link>
-								</>
-							)}
+							<Link href="/dashboard/profile" className="py-1 text-sm underline underline-offset-4">
+								Edit profile →
+							</Link>
+							<Link href="/dashboard/profile?tab=security" className="py-1 text-sm underline underline-offset-4">
+								Security settings →
+							</Link>
 							{isAdmin && (
-								<>
-									<Link
-										href="/dashboard/admin#search-users"
-										className="text-sm underline underline-offset-4 py-1">
-										Admin: Search Users →
-									</Link>
-								</>
+								<Link href="/dashboard/admin" className="py-1 text-sm underline underline-offset-4">
+									Manage users →
+								</Link>
 							)}
 						</div>
 					</CardContent>
@@ -112,7 +104,7 @@ export default function DashboardPage() {
 							{sessionsData?.count === 1 ? 'Active session' : 'Active sessions'}
 						</p>
 						<Link
-							href="/dashboard/profile#sessions"
+							href="/dashboard/profile?tab=sessions"
 							className="text-sm underline underline-offset-4">
 							Manage sessions →
 						</Link>

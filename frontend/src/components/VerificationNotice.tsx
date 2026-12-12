@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {resendVerification} from '@/services/auth';
 import type {ApiError} from '@/types/api';
@@ -15,15 +15,33 @@ type Props = {
 
 export function VerificationNotice({email, resendRequired, onBack}: Props) {
 	const [sending, setSending] = useState(false);
-	const [sent, setSent] = useState(false);
+	const [resendAt, setResendAt] = useState(0);
+	const [remaining, setRemaining] = useState(0);
 	const [error, setError] = useState('');
+
+	useEffect(() => {
+		if (!resendAt) {
+			return;
+		}
+		const timer = window.setInterval(() => {
+			const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+			setRemaining(seconds);
+			if (!seconds) {
+				window.clearInterval(timer);
+			}
+		}, 1000);
+		return () => {
+			window.clearInterval(timer);
+		};
+	}, [resendAt]);
 
 	const resend = async () => {
 		setSending(true);
 		setError('');
 		try {
 			await resendVerification(email);
-			setSent(true);
+			setResendAt(Date.now() + 60000);
+			setRemaining(60);
 		} catch (error) {
 			setError((error as ApiError).message);
 		} finally {
@@ -36,7 +54,7 @@ export function VerificationNotice({email, resendRequired, onBack}: Props) {
 			<CardHeader>
 				<CardTitle>Verify your email</CardTitle>
 				<CardDescription className="break-words">
-					{resendRequired && !sent ? (
+					{resendRequired && !resendAt ? (
 						<>Your account was created, but we couldn’t send the link to {email}. Try again below.</>
 					) : (
 						<>Check {email} for a verification link. It expires in 30 minutes.</>
@@ -45,9 +63,9 @@ export function VerificationNotice({email, resendRequired, onBack}: Props) {
 			</CardHeader>
 			<CardContent className="space-y-3">
 				{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-				{sent && <p role="status" className="text-sm">A new link has been requested.</p>}
-				<Button className="w-full" disabled={sending || sent} onClick={resend}>
-					{sending ? 'Sending...' : 'Resend verification email'}
+				{remaining > 0 && <p role="status" className="text-sm">A new link has been requested.</p>}
+				<Button className="w-full" disabled={sending || remaining > 0} onClick={resend}>
+					{sending ? 'Sending...' : remaining ? `Resend in ${remaining}s` : 'Resend verification email'}
 				</Button>
 				{onBack ? (
 					<Button variant="link" className="w-full" onClick={onBack}>Back to login</Button>

@@ -6,7 +6,7 @@ import {useUserSessions} from '@/hooks/useUserSessions';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Card, CardHeader, CardContent, CardTitle, CardDescription} from '@/components/ui/card';
-import {Input} from '@/components/ui/input';
+import {PasswordField} from '@/components/PasswordField';
 import {Label} from '@/components/ui/label';
 import {changePassword} from '@/services/user';
 import {changePasswordSchema, type ChangePasswordData} from '@/types/user';
@@ -16,7 +16,7 @@ export function ChangePasswordForm() {
 	const {mutate} = useUserSessions();
 	const {
 		register, handleSubmit, reset, setError,
-		formState: {errors, isSubmitting},
+		formState: {errors, isSubmitting, isDirty},
 	} = useForm<ChangePasswordData>({resolver: zodResolver(changePasswordSchema)});
 
 	const onSubmit = async (data: ChangePasswordData) => {
@@ -41,7 +41,7 @@ export function ChangePasswordForm() {
 				<form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
 					<div className="space-y-2">
 						<Label htmlFor="currentPassword">Current password</Label>
-						<Input id="currentPassword" type="password" autoComplete="current-password"
+						<PasswordField id="currentPassword" autoComplete="current-password"
 							{...register('currentPassword')} />
 						{errors.currentPassword && (
 							<p role="alert" className="text-sm text-destructive">{errors.currentPassword.message}</p>
@@ -49,17 +49,14 @@ export function ChangePasswordForm() {
 					</div>
 					<div className="space-y-2">
 						<Label htmlFor="newPassword">New password</Label>
-						<Input id="newPassword" type="password" autoComplete="new-password"
+						<PasswordField id="newPassword" showRequirements autoComplete="new-password"
 							{...register('newPassword')} />
-						<p className="text-xs text-muted-foreground">
-							Use at least 8 characters with uppercase, lowercase, a number and a symbol. Maximum 72 bytes.
-						</p>
 						{errors.newPassword && (
 							<p role="alert" className="text-sm text-destructive">{errors.newPassword.message}</p>
 						)}
 					</div>
 					{errors.root && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
-					<Button type="submit" className="w-full" disabled={isSubmitting}>
+					<Button type="submit" className="w-full" disabled={!isDirty || isSubmitting}>
 						{isSubmitting ? 'Changing...' : 'Change password'}
 					</Button>
 				</form>

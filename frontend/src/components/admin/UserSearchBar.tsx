@@ -1,61 +1,62 @@
 'use client';
 
-import {useState} from 'react';
-import {Search} from 'lucide-react';
-import {Input} from '@/components/ui/input';
-import {Button} from '@/components/ui/button';
+import {useEffect, useRef, useState} from 'react';
+import {Search, X} from 'lucide-react';
+import {
+	InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
+} from '@/components/ui/input-group';
 
 interface UserSearchBarProps {
+	query: string;
 	onSearch: (query: string) => void;
-	isLoading?: boolean;
 }
 
-export function UserSearchBar({onSearch, isLoading}: UserSearchBarProps) {
-	const [value, setValue] = useState('');
+export function UserSearchBar({query, onSearch}: UserSearchBarProps) {
+	const [value, setValue] = useState(query);
+	const input = useRef<HTMLInputElement>(null);
+	const [previousQuery, setPreviousQuery] = useState(query);
 
-	const handleSubmit = (e: React.SubmitEvent) => {
-		e.preventDefault();
-		onSearch(value.trim());
-	};
+	if (previousQuery !== query) {
+		setPreviousQuery(query);
+		setValue(query);
+	}
 
-	const handleOnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		setValue(e.target.value);
-		if (!e.target.value.trim()) {
-			onSearch('');
+	useEffect(() => {
+		if (value.trim() === query) {
+			return;
 		}
-	};
+		const timer = window.setTimeout(() => {
+			onSearch(value.trim());
+		}, 350);
+		return () => {
+			window.clearTimeout(timer);
+		};
+	}, [value, query, onSearch]);
 
 	return (
-		<form
-			onSubmit={handleSubmit}
-			className="flex gap-2">
-			<div className="relative flex-1">
-				<Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-				<Input
-					aria-label="Search users"
-					maxLength={100}
-					placeholder="Search by username, email, or ID"
-					value={value}
-					onChange={handleOnChange}
-					className="pl-9"
-				/>
-			</div>
-			<Button
-				type="submit"
-				disabled={isLoading || !value.trim()}>
-				Search
-			</Button>
-			{value && (
-				<Button
-					type="button"
-					variant="outline"
-					onClick={() => {
-						setValue('');
-						onSearch('');
-					}}>
-					Clear
-				</Button>
-			)}
+		<form role="search" onSubmit={(event) => {
+			event.preventDefault();
+			onSearch(value.trim());
+		}}>
+			<InputGroup>
+				<InputGroupInput ref={input} aria-label="Search users" maxLength={100}
+					placeholder="Search users by name, email or ID" value={value}
+					onChange={(event) => {
+						setValue(event.target.value);
+					}} />
+				<InputGroupAddon><Search /></InputGroupAddon>
+				{value && (
+					<InputGroupAddon align="inline-end">
+						<InputGroupButton size="icon-sm" aria-label="Clear search" onClick={() => {
+							setValue('');
+							onSearch('');
+							input.current?.focus();
+						}}>
+							<X />
+						</InputGroupButton>
+					</InputGroupAddon>
+				)}
+			</InputGroup>
 		</form>
 	);
 }

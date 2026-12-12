@@ -8,9 +8,11 @@ import {
 	DialogContent,
 	DialogHeader,
 	DialogTitle,
+	DialogDescription,
 	DialogFooter,
 } from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';
+import {PasswordField} from '@/components/PasswordField';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {updateUserSchema, type UpdateUserInput, type AdminUser} from '@/types/admin';
@@ -34,7 +36,7 @@ export function EditUserDialog({
 		register,
 		handleSubmit,
 		reset,
-		formState: {errors, isSubmitting},
+		formState: {errors, isSubmitting, isDirty},
 	} = useForm<UpdateUserInput>({
 		resolver: zodResolver(updateUserSchema),
 	});
@@ -58,7 +60,7 @@ export function EditUserDialog({
 		}
 
 		const payload: UpdateUserInput = {};
-		if (data.name !== undefined && data.name !== '') {
+		if (data.name !== undefined && data.name !== (user.name ?? '')) {
 			payload.name = data.name;
 		}
 		if (data.email && data.email !== user.email) {
@@ -87,13 +89,14 @@ export function EditUserDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Edit User</DialogTitle>
+					<DialogTitle>Edit user</DialogTitle>
+					<DialogDescription>Update the account for {user?.username}.</DialogDescription>
 				</DialogHeader>
 
 				<form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
 					<div className="flex flex-col gap-1.5">
 						<Label htmlFor="edit-name">Name</Label>
-						<Input id="edit-name" placeholder="Full Name" {...register('name')} />
+						<Input id="edit-name" autoComplete="off" placeholder="Full Name" {...register('name')} />
 						{errors.name && (
 							<p className="text-sm text-destructive">{errors.name.message}</p>
 						)}
@@ -102,7 +105,7 @@ export function EditUserDialog({
 					<div className="flex flex-col gap-1.5">
 						<Label htmlFor="edit-email">Email</Label>
 						<Input
-							id="edit-email"
+							id="edit-email" autoComplete="off"
 							type="email"
 							placeholder="email@example.com"
 							{...register('email')}
@@ -114,9 +117,10 @@ export function EditUserDialog({
 
 					<div className="flex flex-col gap-1.5">
 						<Label htmlFor="edit-password">New Password</Label>
-						<Input
+						<PasswordField
 							id="edit-password"
-							type="password"
+							autoComplete="new-password"
+							showRequirements
 							placeholder="Leave blank to keep current password"
 							{...register('password')}
 						/>
@@ -135,7 +139,7 @@ export function EditUserDialog({
 							disabled={isSubmitting}>
 							Cancel
 						</Button>
-						<Button type="submit" disabled={isSubmitting}>
+						<Button type="submit" disabled={!isDirty || isSubmitting}>
 							{isSubmitting ? 'Saving...' : 'Save changes'}
 						</Button>
 					</DialogFooter>
