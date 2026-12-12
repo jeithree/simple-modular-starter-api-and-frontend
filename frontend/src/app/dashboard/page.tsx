@@ -1,20 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import useSWR from 'swr';
+import {useUserSessions} from '@/hooks/useUserSessions';
 import {Copy, MonitorSmartphone} from 'lucide-react';
 import {toast} from 'sonner';
 import {useSession} from '@/hooks/useSession';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
-import {getSessionCount} from '@/services/user';
 
 export default function DashboardPage() {
 	const {session} = useSession();
 	const isAdmin = session?.user?.role === 'ADMIN';
 	const isUser = session?.user?.role === 'USER';
 
-	const {data: sessionsData} = useSWR('user-sessions', getSessionCount);
+	const {data: sessionsData} = useUserSessions();
 
 	const handleCopyId = async () => {
 		const id = session?.user?.id;

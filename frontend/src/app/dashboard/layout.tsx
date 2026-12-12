@@ -3,28 +3,40 @@
 import {useRouter} from 'next/navigation';
 import {useEffect} from 'react';
 import {useSession} from '@/hooks/useSession';
+import {Alert, AlertDescription} from '@/components/ui/alert';
+import {Button} from '@/components/ui/button';
+import Loading from '@/app/loading';
 import {DashboardNav} from '@/components/DashboardNav';
 
-export default function DashboardLayout({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
+export default function DashboardLayout({children}: {children: React.ReactNode}) {
 	const router = useRouter();
-	const {session, isLoading} = useSession();
+	const {session, isLoading, isError, mutate} = useSession({revalidateOnFocus: true});
 
 	useEffect(() => {
-		if (!isLoading && !session?.isAuthenticated) {
+		if (!isError && !isLoading && !session?.isAuthenticated) {
 			router.push('/login');
 		}
-	}, [isLoading, session, router]);
+	}, [isError, isLoading, session, router]);
+
+	if (isError) {
+		return (
+			<Alert variant="destructive" className="mx-auto mt-16 max-w-md">
+				<AlertDescription>
+					Unable to load your session.
+					<Button
+						variant="outline"
+						onClick={() => {
+							return mutate();
+						}}>
+						Retry
+					</Button>
+				</AlertDescription>
+			</Alert>
+		);
+	}
 
 	if (isLoading || !session?.isAuthenticated) {
-		return (
-			<div className="min-h-screen flex items-center justify-center">
-				<p>Loading...</p>
-			</div>
-		);
+		return <Loading />;
 	}
 
 	return (

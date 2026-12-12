@@ -4,6 +4,7 @@ import {useState} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {cn} from '@/lib/utils';
+import {ProfileLink} from '@/components/profile/ProfileLink';
 import {Button} from '@/components/ui/button';
 import {logout} from '@/services/auth';
 import {useSession} from '@/hooks/useSession';
@@ -72,7 +73,8 @@ export function DashboardNav() {
 						</div>
 					</div>
 
-					<div>
+					<div className="flex items-center gap-3">
+						{session?.user && <ProfileLink username={session.user.username} />}
 						<Button
 							variant="outline"
 							size="sm"

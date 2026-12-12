@@ -2,9 +2,11 @@
 
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
-import useSWR from 'swr';
+import {useUserSessions} from '@/hooks/useUserSessions';
+import {useSession} from '@/hooks/useSession';
 import {toast} from 'sonner';
 import {MonitorSmartphone} from 'lucide-react';
+import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {
 	Card,
@@ -13,22 +15,38 @@ import {
 	CardHeader,
 	CardTitle,
 } from '@/components/ui/card';
-import {getSessionCount, killAllSessions} from '@/services/user';
+import {killAllSessions, revokeSession} from '@/services/user';
 import type {ApiError} from '@/types/api';
 
 export function UserSessionsCard() {
 	const router = useRouter();
 	const [isKilling, setIsKilling] = useState(false);
 
-	const {data, mutate} = useSWR('user-sessions', getSessionCount);
+	const [revoking, setRevoking] = useState('');
+	const {mutate: clearSession} = useSession();
+	const {data, mutate, error, isLoading} = useUserSessions();
+
+	const handleRevoke = async (id: string) => {
+		setRevoking(id);
+		try {
+			await revokeSession(id);
+			toast.success('Device signed out.');
+		} catch (error) {
+			toast.error((error as ApiError).message);
+		} finally {
+			await mutate();
+			setRevoking('');
+		}
+	};
 
 	const handleKillAll = async () => {
 		setIsKilling(true);
 		try {
 			await killAllSessions();
-			await mutate();
+			await mutate(undefined, false);
+			await clearSession(undefined, false);
 			toast.success('All sessions have been logged out');
-			router.push('/login');
+			router.replace('/login');
 		} catch (err) {
 			toast.error((err as ApiError).message || 'Error logging out sessions');
 			setIsKilling(false);
@@ -51,7 +69,43 @@ export function UserSessionsCard() {
 					</div>
 				</div>
 			</CardHeader>
-			<CardContent className="space-y-3">
+			<CardContent className="space-y-4">
+				{isLoading && <p role="status" className="text-sm">Loading sessions...</p>}
+				{error && (
+					<div role="alert" className="flex items-center justify-between text-sm">
+						Couldn’t load sessions.
+						<Button variant="outline" size="sm" onClick={() => {
+							return mutate();
+						}}>Retry</Button>
+					</div>
+				)}
+				{data && (
+					<ul className="divide-y">
+						{data.sessions.map((device) => {
+							const signedIn = new Date(device.createdAt).toLocaleString();
+							return (
+								<li key={device.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+									<div className="space-y-1">
+										<p className="text-sm font-medium">{device.device}</p>
+										<p className="text-xs text-muted-foreground">Signed in {signedIn}</p>
+									</div>
+									{device.current ? (
+										<Badge variant="secondary">This device</Badge>
+									) : (
+										<Button variant="outline" size="sm"
+											aria-label={`Sign out ${device.device}, signed in ${signedIn}`}
+											disabled={isKilling || !!revoking}
+											onClick={() => {
+												return handleRevoke(device.id);
+											}}>
+											{revoking === device.id ? 'Signing out...' : 'Sign out'}
+										</Button>
+									)}
+								</li>
+							);
+						})}
+					</ul>
+				)}
 				<p className="text-sm text-muted-foreground">
 					Logging out all sessions will also log out the current session and you
 					will need to log in again.
@@ -59,7 +113,7 @@ export function UserSessionsCard() {
 				<Button
 					variant="destructive"
 					className="w-full"
-					disabled={isKilling || !data?.count}
+					disabled={isKilling || !!revoking || !data?.count}
 					onClick={handleKillAll}>
 					{isKilling ? 'Logging out sessions...' : 'Log out all sessions'}
 				</Button>
