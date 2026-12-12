@@ -36,8 +36,11 @@ cp .env.example .env.local
 Configure the following environment variables:
 
 - `DATABASE_URL` - MySQL connection string
+- `SMTP_HOST` / `SMTP_PORT` - SMTP hostname and port. Port 465 uses implicit TLS, other ports require STARTTLS.
+- `SMTP_USER` / `SMTP_PASS` - Required credentials without URL encoding. Quote passwords containing special characters.
+- `MAIL_FROM` - Required sender email address
 - `REDIS_HOST` / `REDIS_PORT` - Redis connection settings
-- `SESSION_SECRET` - Secret for session encryption
+- `SESSION_SECRET` - Secret for signing session cookies
 - `SITE_URL` - Frontend URL allowed by CORS (for example, `http://localhost:3000`)
 
 3. Start Redis (required for sessions):
@@ -52,7 +55,8 @@ docker run -d -p 6379:6379 redis:alpine
 4. Run Prisma migrations:
 
 ```bash
-npx prisma migrate dev
+npx dotenv -e .env.local -- prisma migrate deploy
+npx prisma generate
 ```
 
 5. Start the development server:
@@ -61,7 +65,9 @@ npx prisma migrate dev
 npm run dev
 ```
 
-6. Api documentation (Swagger UI) only in test and development mode, is available at:
+6. In another terminal in `api/`, run `npm run dev:worker` for email verification and password recovery. The root `npm run dev` launches both processes and the frontend.
+
+7. Swagger UI is available in test and development mode at
 
 ```bash
 http://localhost:5000/docs/
