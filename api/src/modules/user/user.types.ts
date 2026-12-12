@@ -1,35 +1,34 @@
 import {z} from 'zod';
 
-export const updateProfileSchema = z.object({
-	name: z.string().optional(),
-	avatar: z.url().optional().or(z.literal('')),
-	password: z
-		.string()
-		.refine(
-			(val) => !val || val.length >= 8,
-			'Password must be at least 8 characters long',
-		)
-		.refine(
-			(val) => !val || val.length <= 100,
-			'Password must be at most 100 characters long',
-		)
-		.refine(
-			(val) => !val || /[a-z]/.test(val),
-			'Password must contain at least one lowercase letter',
-		)
-		.refine(
-			(val) => !val || /[A-Z]/.test(val),
-			'Password must contain at least one uppercase letter',
-		)
-		.refine(
-			(val) => !val || /[0-9]/.test(val),
-			'Password must contain at least one number',
-		)
-		.refine(
-			(val) => !val || /[^a-zA-Z0-9]/.test(val),
-			'Password must contain at least one special character',
-		)
-		.optional(),
+import {registerSchema} from '../auth/auth.types.ts';
+
+export const updateProfileSchema = z.strictObject({
+	name: z.string().max(100).optional(),
+	avatar: z.url().max(191).optional().or(z.literal('')),
 });
 
+export const changeEmailSchema = z.strictObject({
+	currentPassword: z.string().min(1, 'Enter your current password'),
+	newEmail: registerSchema.shape.email,
+});
+
+export type ChangeEmailDto = z.infer<typeof changeEmailSchema>;
+
+export const sessionParamsSchema = z.object({
+	id: z.string().regex(/^[a-f0-9]{64}$/, 'Invalid session'),
+});
+
+export const changePasswordSchema = z.strictObject({
+	currentPassword: z.string().min(1, 'Enter your current password'),
+	newPassword: registerSchema.shape.password,
+}).refine((data) => {
+	return data.currentPassword !== data.newPassword;
+}, {path: ['newPassword'], message: 'Choose a different password'});
+
+export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+
 export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
+
+export const avatarSchema = z.object({
+	image: z.base64().min(4).max(2796204),
+});

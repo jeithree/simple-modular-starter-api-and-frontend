@@ -2,6 +2,9 @@ import type {Request, Response, NextFunction} from 'express';
 import type {RegisterDto, LoginDto} from './auth.types.ts';
 import * as authService from './auth.service.ts';
 import {successResponse} from '../../lib/apiResponse.ts';
+import * as verificationService from './verification.service.ts';
+import {enqueueRecovery, enqueueVerification} from '../../queues/email.queue.ts';
+import {deviceLabel} from '../../helpers/device.ts';
 import {logger} from '../../helpers/logger.ts';
 import redisClient from '../../redisClient.ts';
 import {SESSION_COOKIE} from '../../configs/cookies.ts';
@@ -14,13 +17,42 @@ export const register = async (
 ) => {
 	try {
 		const data = req.body as RegisterDto;
-		const user = await authService.register(data);
+		const {user, verificationId} = await authService.register(data);
+		try {
+			await enqueueVerification({verificationId, sessionVersion: 0});
+		} catch {
+			// The account already exists. Let the user request another link.
+			return res.status(201).json(successResponse(
+				'Account created. Request another verification link.', {user, resendRequired: true},
+			));
+		}
 
 		return res.status(201).json(
 			successResponse('User registered successfully', {
 				user,
 			}),
 		);
+	} catch (error) {
+		return next(error);
+	}
+};
+
+export const verifyEmail = async (req: Request, res: Response, next: NextFunction) => {
+	try {
+		await verificationService.verifyEmail(req.body.token);
+		return res.json(successResponse('Email verified. You can now sign in.'));
+	} catch (error) {
+		return next(error);
+	}
+};
+
+export const resendVerification = async (req: Request, res: Response, next: NextFunction) => {
+	try {
+		const target = await verificationService.verificationTarget(req.body.email);
+		await enqueueVerification(target);
+		return res.status(202).json(successResponse(
+			'If the account needs verification, a link will be sent.',
+		));
 	} catch (error) {
 		return next(error);
 	}
@@ -33,21 +65,36 @@ export const login = async (
 ) => {
 	try {
 		const data = req.body as LoginDto;
-		const user = await authService.login(data);
+		const {sessionVersion, ...user} = await authService.login(data);
+		await new Promise<void>((resolve, reject) => {
+			req.session.regenerate((error) => {
+				if (error) {
+					reject(error);
+				} else {
+					resolve();
+				}
+			});
+		});
+		req.session.sessionVersion = sessionVersion;
 
 		// Set session
 		req.session.userId = user.id;
 		req.session.username = user.username;
 		req.session.email = user.email;
 		req.session.role = user.role;
+		req.session.device = deviceLabel(req.get('user-agent'));
 		req.session.createdAt = new Date().toISOString();
 		req.session.cookie.maxAge = SESSION_COOKIE.maxAge;
 
 		// Make sure the session is saved
 		await new Promise<void>((resolve, reject) => {
 			req.session.save((err) => {
-				if (err) reject(err);
-				else resolve();
+				if (err) {
+					reject(err);
+				}
+				else {
+					resolve();
+				}
 			});
 		});
 
@@ -126,6 +173,27 @@ export const getSession = async (
 					: null,
 			}),
 		);
+	} catch (error) {
+		return next(error);
+	}
+};
+
+export const forgotPassword = async (req: Request, res: Response, next: NextFunction) => {
+	try {
+		const target = await authService.recoveryTarget(req.body.email);
+		await enqueueRecovery(target);
+		return res.status(202).json(
+			successResponse('If the account is active, a reset link will be sent.'),
+		);
+	} catch (error) {
+		return next(error);
+	}
+};
+
+export const resetPassword = async (req: Request, res: Response, next: NextFunction) => {
+	try {
+		await authService.resetPassword(req.body);
+		return res.json(successResponse('Password updated. Please log in again.'));
 	} catch (error) {
 		return next(error);
 	}

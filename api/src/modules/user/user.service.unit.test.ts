@@ -1,42 +1,37 @@
-import {describe, it, vi, expect, beforeEach} from 'vitest';
-import {getUserSessionCount} from './user.service.ts';
+import {describe, it, vi, expect} from 'vitest';
+import {getUserSessions} from './user.service.ts';
 import redisClient from '../../redisClient.ts';
-import {USER_SESSION_SET_PREFIX} from '../../configs/basics.ts';
 
-vi.mock('../../helpers/logger.ts', () => ({
-	logger: {
-		info: vi.fn(),
-		warn: vi.fn(),
-		error: vi.fn(),
-		debug: vi.fn(),
-	},
-}));
+vi.mock('../../redisClient.ts', () => {
+	return {default: {sMembers: vi.fn(), mGet: vi.fn(), sRem: vi.fn()}};
+});
 
-vi.mock('../../redisClient.ts', () => ({
-	default: {
-		sMembers: vi.fn(),
-	},
-}));
-
-const mockSMembers = vi.mocked(redisClient.sMembers);
-
-describe('User', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
+describe('User sessions', () => {
+	it('shows only live sessions for the account and hides Redis identifiers', async () => {
+		vi.mocked(redisClient.sMembers).mockResolvedValueOnce(['first', 'second', 'expired', 'foreign', 'stale']);
+		const session = {userId: '1', sessionVersion: 2, createdAt: new Date().toISOString()};
+		vi.mocked(redisClient.mGet).mockResolvedValueOnce([
+			JSON.stringify(session),
+			JSON.stringify({...session, device: 'Chrome on Windows'}),
+			null,
+			JSON.stringify({...session, userId: '2'}),
+			JSON.stringify({...session, sessionVersion: 1}),
+		]);
+		const devices = await getUserSessions('1', 'second', 2);
+		expect(devices).toHaveLength(2);
+		expect(devices[0]).toMatchObject({current: true, device: 'Chrome on Windows'});
+		expect(devices[1]).toMatchObject({current: false, device: 'Unknown device'});
+		expect(devices[0].id).not.toBe('second');
+		expect(devices[0].id).not.toBe(devices[1].id);
 	});
 
-	describe('getUserSessionCount', () => {
-		it('should return 0 if there is an error while fetching sessions', async () => {
-			const userId = '1';
-			mockSMembers.mockRejectedValue(new Error('Redis Error'));
+	it('returns an empty list when no sessions exist', async () => {
+		vi.mocked(redisClient.sMembers).mockResolvedValueOnce([]);
+		expect(await getUserSessions('1', 'missing', 0)).toEqual([]);
+	});
 
-			const sessionCount = await getUserSessionCount(userId);
-
-			expect(mockSMembers).toHaveBeenCalledOnce();
-			expect(mockSMembers).toHaveBeenCalledWith(
-				`${USER_SESSION_SET_PREFIX}${userId}`,
-			);
-			expect(sessionCount).toBe(0);
-		});
+	it('does not misreport an unavailable store as zero active devices', async () => {
+		vi.mocked(redisClient.sMembers).mockRejectedValueOnce(new Error('Redis unavailable'));
+		await expect(getUserSessions('1', 'id', 0)).rejects.toThrow('Redis unavailable');
 	});
 });

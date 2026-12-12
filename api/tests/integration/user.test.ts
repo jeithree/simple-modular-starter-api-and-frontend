@@ -124,32 +124,20 @@ describe('User Integration Tests', () => {
 			});
 		});
 
-		it('should update the user password', async () => {
+		it('requires the current password and revokes other devices only', async () => {
 			const user = await createDBTestUser();
+			const other = request.agent(app);
 			await loginWithAgent(agent, user.email, user.password);
-
+			await loginWithAgent(other, user.email, user.password);
 			const newPassword = 'NewPassword123!';
+			const path = '/api/v1/users/me/password';
 
-			const res = await agent.patch('/api/v1/users/me').send({
-				password: newPassword,
-			});
-
-			expect(res.statusCode).toBe(200);
-			expect(res.body).toHaveProperty(
-				'message',
-				'Profile updated successfully',
-			);
-			expect(res.body).toHaveProperty('success', true);
-			expect(res.body.data).toStrictEqual({
-				id: expect.any(String),
-				username: user.username,
-				email: user.email,
-				name: user.name,
-				avatar: user.avatar,
-				role: 'USER',
-				updatedAt: expect.any(String),
-			});
-
+			await agent.patch('/api/v1/users/me').send({password: newPassword}).expect(400);
+			await agent.patch(path).send({currentPassword: 'wrong', newPassword}).expect(400);
+			await other.get('/api/v1/users/me').expect(200);
+			await agent.patch(path).send({currentPassword: user.password, newPassword}).expect(200);
+			await other.get('/api/v1/users/me').expect(401);
+			await agent.get('/api/v1/users/me').expect(200);
 			const dbUser = await getUserByEmail(user.email);
 			expect(dbUser?.password).not.toBe(newPassword);
 
@@ -159,6 +147,36 @@ describe('User Integration Tests', () => {
 	});
 
 	describe('GET /me/sessions', () => {
+		it('revokes only the selected device and rejects other accounts and the current session', async () => {
+			const user = await createDBTestUser();
+			const other = request.agent(app);
+			const stranger = request.agent(app);
+			const third = request.agent(app);
+			const foreign = await createDBTestUser();
+			await loginWithAgent(agent, user.email, user.password);
+			await loginWithAgent(third, user.email, user.password);
+			await loginWithAgent(stranger, foreign.email, foreign.password);
+			await other.post('/api/v1/auth/login')
+				.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0) Chrome/123.0')
+				.send({email: user.email, password: user.password}).expect(200);
+
+			const path = '/api/v1/users/me/sessions';
+			const {body} = await agent.get(path).expect(200);
+			const devices = body.data.sessions;
+			expect(devices).toHaveLength(3);
+			const device = devices.find((item: {device: string}) => {
+				return item.device === 'Chrome on Windows';
+			});
+			const target = path + '/' + device.id;
+			await stranger.delete(target).expect(404);
+			await agent.delete(path + '/invalid').expect(400);
+			await agent.delete(path + '/' + devices[0].id).expect(400);
+			await agent.delete(target).expect(200);
+			await other.get('/api/v1/users/me').expect(401);
+			await third.get('/api/v1/users/me').expect(200);
+			expect((await agent.get(path).expect(200)).body.data.count).toBe(2);
+		});
+
 		it('should get user session count', async () => {
 			const user = await createDBTestUser();
 			const agent2 = request.agent(app);
@@ -174,9 +192,9 @@ describe('User Integration Tests', () => {
 			expect(res.statusCode).toEqual(200);
 			expect(res.body).toHaveProperty('message', 'Sessions retrieved');
 			expect(res.body).toHaveProperty('success', true);
-			expect(res.body.data).toStrictEqual({
-				count: 2,
-			});
+			expect(res.body.data.count).toBe(2);
+			expect(res.body.data.sessions).toHaveLength(2);
+			expect(res.body.data.sessions[0].current).toBe(true);
 		});
 	});
 

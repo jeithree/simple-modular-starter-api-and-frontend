@@ -17,6 +17,10 @@ describe('API Docs', () => {
 		expect(res.statusCode).toBe(200);
 		expect(res.body).toHaveProperty('openapi', '3.0.3');
 		expect(res.body.paths).toHaveProperty('/api/v1/auth/register');
+		expect(res.body.paths).toHaveProperty('/api/v1/auth/verify-email');
+		expect(res.body.paths).toHaveProperty('/api/v1/auth/resend-verification');
+		expect(res.body.paths).toHaveProperty('/api/v1/users/me/email');
+		expect(res.body.paths).toHaveProperty('/api/v1/users/me/sessions/{id}');
 		expect(res.body.paths).toHaveProperty('/api/v1/admin/users/{id}');
 	});
 });

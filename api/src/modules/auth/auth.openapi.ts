@@ -5,12 +5,69 @@ import {
 	ErrorResponseSchema,
 	createSuccessResponseSchema,
 } from '../../openapi/schemas/apiResponse.ts';
-import {registerSchema, loginSchema} from './auth.types.ts';
+import {
+	registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema,
+	verifyEmailSchema, resendVerificationSchema,
+} from './auth.types.ts';
 
 export const registerAuthOpenApi = () => {
+	registry.registerPath({
+		method: 'post',
+		path: '/api/v1/auth/forgot-password',
+		tags: ['Auth'],
+		request: {body: {content: {'application/json': {schema: forgotPasswordSchema}}}},
+		responses: {
+			202: {description: 'Recovery request queued'},
+			429: {description: 'Too many requests'},
+			503: {description: 'Queue unavailable'},
+		},
+	});
+
+	registry.registerPath({
+		method: 'post',
+		path: '/api/v1/auth/reset-password',
+		tags: ['Auth'],
+		request: {body: {content: {'application/json': {schema: resetPasswordSchema}}}},
+		responses: {
+			200: {description: 'Password changed'},
+			400: {description: 'Invalid request or expired link'},
+		},
+	});
+
+	registry.registerPath({
+		method: 'post',
+		path: '/api/v1/auth/verify-email',
+		tags: ['Auth'],
+		summary: 'Confirm a registration or new email address',
+		request: {body: {content: {'application/json': {schema: verifyEmailSchema}}}},
+		responses: {
+			200: {description: 'Email verified'},
+			400: {description: 'Invalid or expired verification link'},
+			409: {description: 'Email already in use'},
+			429: {description: 'Too many requests'},
+		},
+	});
+
+	registry.registerPath({
+		method: 'post',
+		path: '/api/v1/auth/resend-verification',
+		tags: ['Auth'],
+		summary: 'Request another registration link',
+		request: {body: {content: {'application/json': {schema: resendVerificationSchema}}}},
+		responses: {
+			202: {description: 'Request accepted'},
+			400: {description: 'Invalid email'},
+			429: {description: 'Too many requests'},
+			503: {description: 'Queue unavailable'},
+		},
+	});
+
 	const RegisterResponseSchema = registry.register(
 		'RegisterResponse',
-		createSuccessResponseSchema(UserSchema),
+		createSuccessResponseSchema(z.object({
+			user: UserSchema,
+			resendRequired: z.boolean().optional(),
+		})),
 	);
 
 	const LoginResponseSchema = registry.register(
@@ -76,6 +133,7 @@ export const registerAuthOpenApi = () => {
 			},
 		},
 		responses: {
+			403: {description: 'Email verification required'},
 			200: {
 				description: 'Login successful',
 				content: {'application/json': {schema: LoginResponseSchema}},
