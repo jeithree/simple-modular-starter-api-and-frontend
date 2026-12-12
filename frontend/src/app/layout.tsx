@@ -1,14 +1,14 @@
 import type {Metadata} from 'next';
-import {Inter} from 'next/font/google';
+import {site} from '@/lib/site';
 import {Toaster} from '@/components/ui/sonner';
 import {TooltipProvider} from '@/components/ui/tooltip';
+import '@fontsource-variable/inter';
 import './globals.css';
 
-const inter = Inter({subsets: ['latin']});
-
 export const metadata: Metadata = {
-	title: 'Simple Next.js App',
-	description: 'A simple Next.js starter template',
+	title: site.name,
+	description: site.description,
+	openGraph: {title: site.name, description: site.description},
 };
 
 export default function RootLayout({
@@ -18,7 +18,7 @@ export default function RootLayout({
 }>) {
 	return (
 		<html lang="en">
-			<body className={inter.className}>
+			<body className="font-sans antialiased">
 				<TooltipProvider>
 					{children}
 					<Toaster

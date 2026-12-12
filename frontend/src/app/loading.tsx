@@ -1,0 +1,7 @@
+export default function Loading() {
+	return (
+		<div className="flex min-h-screen items-center justify-center">
+			<p role="status" className="text-sm text-muted-foreground">Loading...</p>
+		</div>
+	);
+}
