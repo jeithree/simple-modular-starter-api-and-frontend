@@ -59,11 +59,21 @@ export const updateUser = async (
 	},
 ) => {
 	const updateData: Record<string, any> = {};
-	if (data.name !== undefined) updateData.name = data.name;
-	if (data.username) updateData.username = data.username;
-	if (data.email) updateData.email = data.email;
-	if (data.role) updateData.role = data.role;
-	if (data.isActive !== undefined) updateData.isActive = data.isActive;
+	if (data.name !== undefined) {
+		updateData.name = data.name;
+	}
+	if (data.username) {
+		updateData.username = data.username;
+	}
+	if (data.email) {
+		updateData.email = data.email;
+	}
+	if (data.role) {
+		updateData.role = data.role;
+	}
+	if (data.isActive !== undefined) {
+		updateData.isActive = data.isActive;
+	}
 
 	const updatedUser = await prisma.user.update({
 		where: {id: userId},

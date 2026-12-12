@@ -1,66 +1,45 @@
-import type {Request, Response, NextFunction} from 'express';
+import {createHmac} from 'node:crypto';
+import type {Request} from 'express';
 import rateLimit from 'express-rate-limit';
 import createRateLimitStore from '../lib/rateLimitStore.ts';
 import {RateLimitError} from '../lib/appError.ts';
-import {IS_TEST_MODE} from '../configs/basics.ts';
+import {IS_TEST_MODE, SESSION_SECRET} from '../configs/basics.ts';
 
-export const registerLimiter = rateLimit({
-	windowMs: 60 * 60 * 1000,
-	max: 10,
-    store: createRateLimitStore('rate-limit:register:'),
-	handler: (req: Request, _res: Response, next: NextFunction) => {
-		req.log.warn(
-			{
-				limiter: 'register',
-				ip: req.ip,
-				userAgent: req.headers['user-agent'],
-				route: req.originalUrl,
-				method: req.method,
-			},
-			'Rate limit exceeded',
-		);
-		next(
-			new RateLimitError(
-				'You have exceeded the maximum number of registration attempts. Please try again later.',
-				'REGISTER_RATE_LIMIT_EXCEEDED',
-			),
-		);
-	},
-});
+const minute = 60000;
 
-export const loginLimiter = rateLimit({
-	windowMs: 15 * 60 * 1000,
-	max: IS_TEST_MODE ? 1000 : 10,
-    store: createRateLimitStore('rate-limit:login:'),
-	handler: (req: Request, _res: Response, next: NextFunction) => {
-		req.log.warn(
-			{
-				limiter: 'login',
-				ip: req.ip,
-				userAgent: req.headers['user-agent'],
-				route: req.originalUrl,
-				method: req.method,
-			},
-			'Rate limit exceeded',
-		);
-		next(
-			new RateLimitError(
-				'You have exceeded the maximum number of login attempts. Please try again later.',
-				'LOGIN_RATE_LIMIT_EXCEEDED',
-			),
-		);
-	},
-});
+const limit = (
+	name: string,
+	max: number,
+	windowMs: number,
+	keyGenerator?: (req: Request) => string,
+) => {
+	return rateLimit({
+		windowMs,
+		max,
+		store: createRateLimitStore('rate-limit:' + name + ':'),
+		...(keyGenerator && {keyGenerator}),
+		handler: (_req, _res, next) => {
+			return next(new RateLimitError('Too many requests. Please try again later.'));
+		},
+	});
+};
 
-// this is a custom key generator that uses the user ID if available, otherwise falls back to the IP address. 
-// This allows for more granular rate limiting based on authenticated users rather than just IP addresses.
-// insert before the handler function in the rate limiters above if you want to use it.
-// only for authenticated routes, as it relies on the presence of req.session.userId. 
-// For unauthenticated routes, you should use the default key generator (which uses the IP address).
-// keyGenerator: (req: Request) => {
-//         if (req.session.userId) {
-//             return `user:${req.session.userId}`;
-//         }
+const emailKey = (req: Request) => {
+	return createHmac('sha256', SESSION_SECRET).update(req.body.email.toLowerCase()).digest('hex');
+};
 
-//         return `ip:${req.ip}`;
-//     },
+const userKey = (req: Request) => {
+	return req.session.userId!;
+};
+
+export const apiLimiter = limit('api', IS_TEST_MODE ? 10000 : 100, minute);
+export const registerLimiter = limit('register', 10, 60 * minute);
+export const loginLimiter = limit('login', IS_TEST_MODE ? 1000 : 10, 15 * minute);
+export const accountLoginLimiter = limit('login-account', 10, 15 * minute, emailKey);
+export const recoveryLimiter = limit('recovery', 10, 15 * minute);
+export const accountRecoveryLimiter = limit('recovery-account', 3, 60 * minute, emailKey);
+export const verificationLimiter = limit('verification', 20, 15 * minute);
+export const resendLimiter = limit('resend', 3, 60 * minute, emailKey);
+export const changeEmailLimiter = limit('change-email', 5, 60 * minute, userKey);
+export const passwordLimiter = limit('password', 10, 15 * minute, userKey);
+export const avatarLimiter = limit('avatar', 10, 60 * minute, userKey);

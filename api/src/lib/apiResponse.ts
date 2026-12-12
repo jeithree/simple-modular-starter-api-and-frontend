@@ -10,8 +10,12 @@ export type ApiResponse<T = any> = {
 
 export const successResponse = <T = any>(message?: string, data?: T): ApiResponse<T> => {
 	const response: ApiResponse<T> = {success: true};
-	if (message) response.message = message;
-	if (data !== undefined) response.data = data;
+	if (message) {
+		response.message = message;
+	}
+	if (data !== undefined) {
+		response.data = data;
+	}
 	return response;
 };
 

@@ -14,9 +14,10 @@ export const ErrorResponseSchema = registry.register(
 
 export const createSuccessResponseSchema = <T extends z.ZodTypeAny>(
 	dataSchema: T,
-) =>
-	z.object({
+) => {
+	return z.object({
 		success: z.literal(true),
 		message: z.string().optional(),
 		data: dataSchema,
 	});
+};
