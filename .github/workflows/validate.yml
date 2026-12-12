@@ -89,6 +89,10 @@ jobs:
         working-directory: api
         run: npm ci
 
+      - name: Type-check API
+        working-directory: api
+        run: npm run type-check
+
       - name: Run API tests
         working-directory: api
         run: npm test
@@ -116,6 +120,14 @@ jobs:
       - name: Install Frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Type-check frontend
+        working-directory: frontend
+        run: npm run type-check
 
       - name: Build frontend
         working-directory: frontend
