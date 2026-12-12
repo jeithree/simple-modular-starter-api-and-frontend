@@ -8,7 +8,8 @@ import {
 	getUserByEmail,
 	loginWithAgent,
 } from './testHelpers.ts';
-import {comparePassword} from '../../src/helpers/password.ts';
+import {comparePassword, hashPassword} from '../../src/helpers/password.ts';
+import prisma from '../../src/prisma.ts';
 
 describe('Admin Integrations Tests', () => {
 	let agent: ReturnType<typeof request.agent>;
@@ -109,6 +110,70 @@ describe('Admin Integrations Tests', () => {
 					}),
 				]),
 			);
+		});
+	});
+
+	describe('GET /users/list', () => {
+		it('rejects malformed search and pagination queries before the service runs', async () => {
+			const admin = await createDBTestUser({role: 'ADMIN'});
+			await loginWithAgent(agent, admin.email, admin.password);
+			await agent.get('/api/v1/admin/users?q=x&q=y').expect(400);
+			await agent.get('/api/v1/admin/users/list?page=0').expect(400);
+			await agent.get('/api/v1/admin/users/list?sort=role').expect(400);
+		});
+
+		it('rejects stale sessions even if Redis still holds them', async () => {
+			const admin = await createDBTestUser({role: 'ADMIN'});
+			await loginWithAgent(agent, admin.email, admin.password);
+			await prisma.user.update({where: {id: admin.id}, data: {role: 'USER'}});
+			await agent.get('/api/v1/admin/users/list').expect(401);
+			await loginWithAgent(agent, admin.email, admin.password);
+			await prisma.user.update({
+				where: {id: admin.id}, data: {sessionVersion: {increment: 1}},
+			});
+			await agent.get('/api/v1/users/me').expect(401);
+		});
+
+		it('requires an admin session', async () => {
+			await agent.get('/api/v1/admin/users/list').expect(401);
+			const user = await createDBTestUser();
+			await loginWithAgent(agent, user.email, user.password);
+			await agent.get('/api/v1/admin/users/list').expect(401);
+		});
+
+		it('filters and sorts before pagination and excludes admin accounts', async () => {
+			const admin = await createDBTestUser({role: 'ADMIN', username: 'matchadmin'});
+			await loginWithAgent(agent, admin.email, admin.password);
+
+			const password = await hashPassword('Password123!');
+			const usernames = Array.from({length: 21}, (_, i) => {
+				return 'match' + String(i).padStart(2, '0');
+			});
+			await prisma.user.createMany({
+				data: [...usernames, 'other', 'matchinactive'].reverse().map((username) => {
+					return {
+						username,
+						email: username + '@example.org',
+						password,
+						isActive: username !== 'matchinactive',
+					};
+				}),
+			});
+
+			const url = '/api/v1/admin/users/list?q=match&sort=username&status=active';
+			const first = await agent.get(url).expect(200);
+			const last = await agent.get(url + '&page=10').expect(200);
+
+			expect(first.body.data).toMatchObject({total: 21, pages: 2, page: 1});
+			expect(first.body.data.users).toHaveLength(20);
+			expect(last.body.data).toMatchObject({total: 21, pages: 2, page: 2});
+			const rows = [...first.body.data.users, ...last.body.data.users];
+			expect(rows.map((row) => {
+				return row.username;
+			})).toEqual(usernames);
+			for (const row of rows) {
+				expect(row).not.toHaveProperty('password');
+			}
 		});
 	});
 

@@ -1,15 +1,15 @@
 import type {Request, Response, NextFunction} from 'express';
-import type {UpdateUserDto} from './admin.types.ts';
+import type {UpdateUserDto, ListUsersDto, SearchUsersDto} from './admin.types.ts';
 import * as adminService from './admin.service.ts';
 import {successResponse} from '../../lib/apiResponse.ts';
 
 export const searchUsers = async (
-	req: Request,
+	_req: Request,
 	res: Response,
 	next: NextFunction,
 ) => {
 	try {
-		const q = (req.query.q as string) || '';
+		const {q} = res.locals.query as SearchUsersDto;
 		const users = await adminService.searchUsers(q);
 		return res.status(200).json(successResponse('Users retrieved successfully', users));
 	} catch (error) {
@@ -61,6 +61,20 @@ export const reactivateUser = async (
 		return res
 			.status(200)
 			.json(successResponse('User reactivated successfully', user));
+	} catch (error) {
+		return next(error);
+	}
+};
+
+export const listUsers = async (
+	_req: Request,
+	res: Response,
+	next: NextFunction,
+) => {
+	try {
+		const query = res.locals.query as ListUsersDto;
+		const result = await adminService.listUsers(query);
+		return res.json(successResponse('Users retrieved', result));
 	} catch (error) {
 		return next(error);
 	}

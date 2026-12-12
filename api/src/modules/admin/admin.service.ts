@@ -1,4 +1,4 @@
-import type {UpdateUserDto} from './admin.types.ts';
+import type {UpdateUserDto, ListUsersDto} from './admin.types.ts';
 import prisma from '../../prisma.ts';
 import {hashPassword} from '../../helpers/password.ts';
 import {ConflictError, NotFoundError} from '../../lib/appError.ts';
@@ -6,11 +6,9 @@ import {
 	ADMIN_USERNAME,
 	ADMIN_EMAIL,
 	ADMIN_PASSWORD,
-	SESSION_KEY_PREFIX,
-	USER_SESSION_SET_PREFIX,
 } from '../../configs/basics.ts';
 import {logger} from '../../helpers/logger.ts';
-import redisClient from '../../redisClient.ts';
+import {killAllUserSessions} from '../user/user.service.ts';
 
 export const createInitialAdminUser = async () => {
 	const existingAdmin = await prisma.user.findFirst({
@@ -47,28 +45,60 @@ const USER_SELECT = {
 	updatedAt: true,
 } as const;
 
-export const searchUsers = async (query: string) => {
-	const users = await prisma.user.findMany({
-		where: {
-			role: 'USER',
+const userFilter = (query: string) => {
+	return {
+		role: 'USER' as const,
+		...(query && {
 			OR: [
 				{id: {contains: query}},
 				{email: {contains: query.toLowerCase()}},
 				{username: {contains: query.toLowerCase()}},
 				{name: {contains: query}},
 			],
-		},
+		}),
+	};
+};
+
+export const searchUsers = async (query: string) => {
+	return prisma.user.findMany({
+		where: userFilter(query),
 		select: USER_SELECT,
 		orderBy: {createdAt: 'desc'},
 		take: 50,
 	});
+};
 
-	return users;
+export const listUsers = async ({q, page, status, sort}: ListUsersDto) => {
+	const pageSize = 20;
+	const where = {
+		...userFilter(q),
+		...(status !== 'all' && {isActive: status === 'active'}),
+	};
+
+	return prisma.$transaction(async (tx) => {
+		const total = await tx.user.count({where});
+		const pages = Math.max(1, Math.ceil(total / pageSize));
+		const current = Math.min(page, pages);
+		const users = await tx.user.findMany({
+			where,
+			select: USER_SELECT,
+			orderBy:
+				sort === 'username'
+					? {username: 'asc'}
+					: [{createdAt: sort === 'newest' ? 'desc' : 'asc'}, {id: 'asc'}],
+			skip: (current - 1) * pageSize,
+			take: pageSize,
+		});
+
+		return {users, total, page: current, pages};
+	});
 };
 
 export const updateUser = async (userId: string, data: UpdateUserDto) => {
 	const user = await prisma.user.findUnique({where: {id: userId}});
-	if (!user) throw new NotFoundError('User not found');
+	if (!user) {
+		throw new NotFoundError('User not found');
+	}
 
 	if (data.email && data.email.toLowerCase() !== user.email) {
 		const existing = await prisma.user.findUnique({
@@ -80,72 +110,59 @@ export const updateUser = async (userId: string, data: UpdateUserDto) => {
 	}
 
 	const updateData: Record<string, unknown> = {};
-	if (data.name !== undefined) updateData.name = data.name;
-	if (data.email) updateData.email = data.email.toLowerCase();
-	if (data.password) updateData.password = await hashPassword(data.password);
+	if (data.name !== undefined) {
+		updateData.name = data.name;
+	}
+	if (data.email) {
+		updateData.email = data.email.toLowerCase();
+		if (updateData.email !== user.email) {
+			updateData.pendingEmail = null;
+			updateData.verificationId = null;
+		}
+	}
+	if (data.password) {
+		updateData.password = await hashPassword(data.password);
+	}
 
-	const updated = prisma.user.update({
+	const revoke = data.password || (data.email && data.email.toLowerCase() !== user.email);
+	if (revoke) {
+		updateData.sessionVersion = {increment: 1};
+	}
+
+	const updated = await prisma.user.update({
 		where: {id: userId},
 		data: updateData,
 		select: USER_SELECT,
 	});
 
-	return updated;
-};
-
-export const invalidateUserSessions = async (userId: string) => {
-	try {
-		const sessionIds = await redisClient.sMembers(
-			`${USER_SESSION_SET_PREFIX}${userId}`,
-		);
-
-		if (sessionIds.length === 0) {
-			return;
-		}
-
-		const sessionKeys = sessionIds.map(
-			(sessionId) => `${SESSION_KEY_PREFIX}${sessionId}`,
-		);
-
-		await redisClient.del(sessionKeys);
-		await redisClient.del(`${USER_SESSION_SET_PREFIX}${userId}`);
-
-		logger.info(
-			{
-				userId,
-				sessionsDeleted: sessionIds.length,
-			},
-			'User sessions invalidated',
-		);
-	} catch (error) {
-		logger.error(
-			{
-				error,
-				userId,
-			},
-			'Error invalidating user sessions',
-		);
+	if (revoke) {
+		await killAllUserSessions(userId);
 	}
+	return updated;
 };
 
 export const deactivateUser = async (userId: string) => {
 	const user = await prisma.user.findUnique({where: {id: userId}});
-	if (!user) throw new NotFoundError('User not found');
+	if (!user) {
+		throw new NotFoundError('User not found');
+	}
 
 	const updated = await prisma.user.update({
 		where: {id: userId},
-		data: {isActive: false},
+		data: {isActive: false, sessionVersion: {increment: 1}},
 		select: USER_SELECT,
 	});
 
-	await invalidateUserSessions(userId);
+	await killAllUserSessions(userId);
 
 	return updated;
 };
 
 export const reactivateUser = async (userId: string) => {
 	const user = await prisma.user.findUnique({where: {id: userId}});
-	if (!user) throw new NotFoundError('User not found');
+	if (!user) {
+		throw new NotFoundError('User not found');
+	}
 
 	const updated = await prisma.user.update({
 		where: {id: userId},

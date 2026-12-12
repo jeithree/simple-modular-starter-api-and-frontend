@@ -1,12 +1,13 @@
 import {Router} from 'express';
-import {validateBody} from '../../middlewares/validation.ts';
+import {validateBody, validateQuery} from '../../middlewares/validation.ts';
 import {isAuthenticated, isAdmin} from '../../middlewares/auth.ts';
-import {updateUserSchema} from './admin.types.ts';
+import {updateUserSchema, listUsersSchema, searchUsersSchema} from './admin.types.ts';
 import * as adminController from './admin.controller.ts';
 
 const router = Router();
 
-router.get('/users', isAuthenticated, isAdmin, adminController.searchUsers);
+router.get('/users/list', isAuthenticated, isAdmin, validateQuery(listUsersSchema), adminController.listUsers);
+router.get('/users', isAuthenticated, isAdmin, validateQuery(searchUsersSchema), adminController.searchUsers);
 
 router.patch(
 	'/users/:id',

@@ -5,22 +5,41 @@ import {
 	ErrorResponseSchema,
 	createSuccessResponseSchema,
 } from '../../openapi/schemas/apiResponse.ts';
-import {updateUserSchema} from './admin.types.ts';
+import {updateUserSchema, listUsersSchema, searchUsersSchema} from './admin.types.ts';
 
 export const registerAdminOpenApi = () => {
 	const UsersListResponseSchema = registry.register(
 		'UsersListResponse',
-		createSuccessResponseSchema(
-			z.object({
-				users: z.array(UserSchema),
-			}),
-		),
+		createSuccessResponseSchema(z.array(UserSchema)),
 	);
 
 	const UpdateUserResponseSchema = registry.register(
 		'UpdateUserResponse',
 		createSuccessResponseSchema(UserSchema),
 	);
+
+	registry.registerPath({
+		method: 'get',
+		path: '/api/v1/admin/users/list',
+		summary: 'List users in pages of 20',
+		tags: ['Admin'],
+		request: {query: listUsersSchema},
+		responses: {
+			400: {description: 'Invalid filters or page number'},
+			200: {
+				description: 'Matching users',
+				content: {'application/json': {schema: createSuccessResponseSchema(z.object({
+					users: z.array(UserSchema.extend({
+						isActive: z.boolean(),
+						updatedAt: z.string(),
+					})),
+					page: z.number(),
+					pages: z.number(),
+					total: z.number(),
+				}))}},
+			},
+		},
+	});
 
 	const userIdParam = z.object({id: z.string()});
 
@@ -30,7 +49,7 @@ export const registerAdminOpenApi = () => {
 		summary: 'Search users',
 		tags: ['Admin'],
 		request: {
-			query: z.object({q: z.string().optional()}),
+			query: searchUsersSchema,
 		},
 		responses: {
 			200: {
